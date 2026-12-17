@@ -186,7 +186,7 @@ euploid_worst <- df_euploid %>%
   ) %>%
   arrange(success_prob)
 
-print(euploid_worst, n = Inf)
+print(tibble::as_tibble(euploid_worst), n = Inf)
 
 # ── Write patient-level worst-performer lists as deliverables ─
 dir.create("outputs", showWarnings = FALSE)

@@ -578,10 +578,11 @@ Note: this model uses the patient / cycle-level table and does not currently fil
 
 ```{r}
 
-df_no_na = df |> dplyr::select(pat_id, tx_id, num_eggs_collected, age, amh, afc) |> tidyr::drop_na() |> 
+df_no_na = df |> dplyr::mutate(num_m2_eggs = as.integer(num_m2_eggs)) |> dplyr::select(pat_id, tx_id, num_m2_eggs, age, amh, afc) |> tidyr::drop_na() |>
   # -- consistency with PipelineA_01: eligibility exclusion, 99% egg-count cap, age floor --
   dplyr::filter(amh <= 12 & afc <= 40) |> 
-  dplyr::filter(num_eggs_collected <= round(quantile(num_eggs_collected, 0.99))) |> 
+  # dplyr::filter(num_eggs_collected <= round(quantile(num_eggs_collected, 0.99))) |> 
+    dplyr::filter(num_m2_eggs <= round(quantile(num_m2_eggs, 0.99))) |>
   dplyr::mutate(age_model = pmax(age, age_floor))
 
 # -- consistency: load the floored egg-1 model saved by PipelineA_01 --
@@ -672,8 +673,10 @@ df_2 <- df %>%
   dplyr::arrange(pat_id, treatment_start_date) %>%
   dplyr::group_by(pat_id) %>%
   dplyr::mutate(
-    eggs_cycle1 = num_eggs_collected,
-    eggs_cycle2 = dplyr::lead(num_eggs_collected),
+    # eggs_cycle1 = num_eggs_collected,
+    # eggs_cycle2 = dplyr::lead(num_eggs_collected),
+    eggs_cycle1 = as.integer(num_m2_eggs),
+    eggs_cycle2 = dplyr::lead(as.integer(num_m2_eggs)),
     eggs_2cycle_total = eggs_cycle1 + eggs_cycle2
   ) %>%
   dplyr::filter(!is.na(eggs_2cycle_total)) %>%

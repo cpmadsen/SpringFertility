@@ -21,9 +21,21 @@ df <- readr::read_rds("data/clean_data/cld_filtered.rds") |>
 egg_df = readr::read_rds("data/clean_data/cleaned_egg_level_df.rds")
 
 # Number of unique PAT ids
-df = df |> dplyr::mutate(the_year = lubridate::year(treatment_start_date))
+df = df |> dplyr::mutate(the_year = lubridate::year(treatment_start_date),
+                         num_m2_eggs = as.integer(num_m2_eggs))
 
-df_no_na = df |> dplyr::select(pat_id, tx_id, num_eggs_collected, age, amh, afc) |> tidyr::drop_na()
+df |>
+  dplyr::group_by(treatment) |>
+  dplyr::summarise(
+    n_cycles              = dplyr::n(),
+    pct_m2_missing        = round(100 * mean(is.na(num_m2_eggs)), 1),
+    pct_m2_zero_eggs_pos  = round(100 * mean(num_m2_eggs == 0 & num_eggs_collected > 0, na.rm = TRUE), 1),
+    m2_to_total_ratio     = round(sum(num_m2_eggs, na.rm = TRUE) /
+                                  sum(num_eggs_collected[!is.na(num_m2_eggs)], na.rm = TRUE), 3)
+  ) |>
+  print()
+
+df_no_na = df |> dplyr::select(pat_id, tx_id, num_m2_eggs, age, amh, afc) |> tidyr::drop_na()
 
 euploid_embryos_from_egg_df = egg_df |> 
   dplyr::select(pat_id,tx_id,tx_cycle,pgd_clinresult) |> 
@@ -46,8 +58,10 @@ df_2 <- df %>%
   dplyr::arrange(pat_id, treatment_start_date) %>%
   dplyr::group_by(pat_id) %>%
   dplyr::mutate(
-    eggs_cycle1 = num_eggs_collected,
-    eggs_cycle2 = dplyr::lead(num_eggs_collected),
+    # eggs_cycle1 = num_eggs_collected,
+    # eggs_cycle2 = dplyr::lead(num_eggs_collected),
+    eggs_cycle1 = num_m2_eggs,
+    eggs_cycle2 = dplyr::lead(num_m2_eggs),
     eggs_2cycle_total = eggs_cycle1 + eggs_cycle2
   ) %>%
   dplyr::filter(!is.na(eggs_2cycle_total)) %>%
@@ -99,19 +113,19 @@ df_2 = df_2 |> dplyr::filter(amh <= 12 & afc <= 40)
 ### Checking Egg Outliers
 
 ```{r}
-egg_1_cutoff = df_no_na$num_eggs_collected |> quantile(0.99) |> round()
+egg_1_cutoff = df_no_na$num_m2_eggs |> quantile(0.99) |> round()
 print(paste0("Egg Model 1 cutoff for data inclusion (99% quantile): ",egg_1_cutoff, " eggs maximum"))
 
 egg_2_cutoff = df_2$eggs_2cycle_total |> quantile(0.99) |> round()
 print(paste0("Egg Model 2 cutoff for data inclusion (99% quantile): ",egg_2_cutoff, " eggs maximum"))
 
-egg_1_perc_dropped = round(100*nrow(df_no_na |> dplyr::filter(num_eggs_collected > egg_1_cutoff))/nrow(df_no_na),2)
+egg_1_perc_dropped = round(100*nrow(df_no_na |> dplyr::filter(num_m2_eggs > egg_1_cutoff))/nrow(df_no_na),2)
 egg_2_perc_dropped = round(100*nrow(df_2 |> dplyr::filter(eggs_2cycle_total > egg_2_cutoff))/nrow(df_2),2)
 
-print(paste0("Dropping outlier rows from egg 1 model dataframe drops ",nrow(df_no_na) - nrow(df_no_na |> dplyr::filter(num_eggs_collected <= egg_1_cutoff))," rows (",egg_1_perc_dropped,"%)"))
+print(paste0("Dropping outlier rows from egg 1 model dataframe drops ",nrow(df_no_na) - nrow(df_no_na |> dplyr::filter(num_m2_eggs <= egg_1_cutoff))," rows (",egg_1_perc_dropped,"%)"))
 print(paste0("Dropping outlier rows from egg 2 model dataframe drops ",nrow(df_2) - nrow(df_2 |> dplyr::filter(eggs_2cycle_total <= egg_2_cutoff))," rows (",egg_2_perc_dropped,"%)"))
 
-df_no_na = df_no_na |> dplyr::filter(num_eggs_collected <= egg_1_cutoff)
+df_no_na = df_no_na |> dplyr::filter(num_m2_eggs <= egg_1_cutoff)
 df_2 = df_2 |> dplyr::filter(eggs_2cycle_total <= egg_2_cutoff)
 ```
 
@@ -140,7 +154,7 @@ raw_egg2      <- df_2
 
 col_outcome_lb <- "birth_bool"
 col_outcome_eu <- "euploid_success"
-col_outcome_e1 <- "num_eggs_collected"
+col_outcome_e1 <- "num_m2_eggs"
 col_outcome_e2 <- "eggs_2cycle_total"
 
 col_age      <- "age"
@@ -460,7 +474,7 @@ if (!cv_mode) {
   )
   
   egg1_model_refit <- MASS::glm.nb(
-    num_eggs_collected ~ age_model + amh + afc + age_model:afc,
+    num_m2_eggs ~ age_model + log(amh) + afc + I(afc^2) + age_model:afc,
     data = df_e1_train
   )
   

@@ -6,6 +6,7 @@ library(purrr)
 output_log = list()
 
 age_floor          <- 32
+egg_mu_k           <- readr::read_rds("data/models/egg_mu_k.rds")
 eu_cal_int_refit   <- readr::read_rds("data/models/eu_cal_int_refit.rds")
 eu_cal_slope_refit <- readr::read_rds("data/models/eu_cal_slope_refit.rds")
 
@@ -71,7 +72,8 @@ output_log = output_log |> append(list(df_egg %>%
 # Generate payout review list for egg freezing
 payout_review_egg <- df_egg %>%
   mutate(
-    mu_hat = predict(egg1_model, newdata=., type="response"),
+    # mu_hat = predict(egg1_model, newdata=., type="response"),
+    mu_hat = egg_mu_k * predict(egg1_model, newdata=., type="response"),
     
     threshold_90 = map_dbl(row_number(), ~{
       floor(qnbinom(0.10, mu=mu_hat[.x], size=egg1_model$theta))
@@ -213,7 +215,9 @@ output_log = output_log |> append(list("\n=== EGG MODEL THRESHOLD VALIDATION ===
 
 df_egg <- df_egg %>%
   mutate(
-    mu_hat = predict(egg1_model, newdata=., type="response"),
+    # mu_hat = predict(egg1_model, newdata=., type="response"),
+    mu_hat = egg_mu_k * predict(egg1_model, newdata=., type="response"),
+    
     threshold_90 = floor(qnbinom(0.10,
                                  mu = mu_hat,
                                  size = egg1_model$theta)),

@@ -94,7 +94,8 @@ variable_cost  <- 6000    # free cycle variable cost basis
 # Egg mu calibration scalar -- must match PipelineA_03_v7.1
 # Scales predicted mu so observed 1-cycle fail rate = 0.10
 # on training data. Derived from Spec 2 refit July 2026.
-egg_mu_k <- 1.095380
+# egg_mu_k <- 1.095380
+egg_mu_k <- readr::read_rds("data/models/egg_mu_k.rds")   # M2 outcome; written by PipelineA_03
 
 
 # ============================================================

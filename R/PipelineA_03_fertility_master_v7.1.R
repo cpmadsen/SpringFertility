@@ -81,7 +81,7 @@ library(purrr)
 # Required columns:
 #   df_livebirth : birth_bool (0/1), age_model, amh, afc
 #   df_euploid   : euploid_success (0/1), age_model, amh, afc
-#   df_egg1      : num_eggs_collected (int), age_model, amh, afc
+#   df_egg1      : num_m2_eggs (int), age_model, amh, afc
 #
 # CONFIRM: df_egg1 must include ALL egg retrieval patients --
 # not filtered to Cycle 1 only. This dataset is now the basis
@@ -117,7 +117,8 @@ age_floor <- 32
 # fail rates all within 9-12% after calibration.
 # Applied as: mu_calibrated = egg_mu_k * predict(egg1_model, ...)
 # 2-cycle uses: egg_mu_k * 2 * predict(egg1_model, ...)
-egg_mu_k <- 1.095380
+# egg_mu_k <- 1.095380
+egg_mu_k <- NA_real_   # re-derived for the M2 outcome after egg1_model is fitted (see below)
 
 
 # ============================================================
@@ -305,9 +306,22 @@ euploid_model <- glm(
 )
 
 egg1_model <- glm.nb(
-  num_eggs_collected ~ age_model + log(amh) + afc + I(afc^2) + age_model:afc,
+  num_m2_eggs ~ age_model + log(amh) + afc + I(afc^2) + age_model:afc,
   data = df_egg1
 )
+
+# Re-derive egg_mu_k: the scalar on predicted mu at which 10% of
+# training cycles fall below the 10th-percentile NegBin threshold.
+mu_raw    <- predict(egg1_model, type = "response")
+k_grid    <- seq(0.80, 1.40, by = 0.0005)
+fail_at_k <- vapply(k_grid, function(k) {
+  mean(df_egg1$num_m2_eggs < qnbinom(0.10, size = egg1_model$theta, mu = k * mu_raw))
+}, numeric(1))
+best      <- which.min(abs(fail_at_k - 0.10))
+egg_mu_k  <- k_grid[best]
+message(sprintf("    egg_mu_k (M2 outcome) = %.6f; training fail rate at this k = %.4f",
+                egg_mu_k, fail_at_k[best]))
+readr::write_rds(egg_mu_k, "data/models/egg_mu_k.rds")
 
 message("    Models fitted.")
 
@@ -581,7 +595,7 @@ egg2_grid %>%
 # egg_mu_k is applied here so the check reflects the calibrated model
 df_egg1$mu_fitted <- egg_mu_k * predict(egg1_model, type = "response")
 df_egg1$T1_fitted <- qnbinom(0.10, size = e1_theta, mu = df_egg1$mu_fitted)
-observed_fail_rate <- mean(df_egg1$num_eggs_collected < df_egg1$T1_fitted,
+observed_fail_rate <- mean(df_egg1$num_m2_eggs < df_egg1$T1_fitted,
                            na.rm = TRUE)
 message(sprintf(
   "    Diagnostic [4] observed 1-cycle fail rate on training data: %.4f (expect ~0.10)",
@@ -756,7 +770,8 @@ writeData(wb, "Model Coefficients",
                  "amh (capped at ", amh_cap, "), afc (capped at ", afc_cap, "). ",
                  "Live birth model conditioned on euploid success. ",
                  "Egg1 model: Spec 2 (log AMH + quadratic AFC). ",
-                 "Mu calibration scalar egg_mu_k=1.095380 applied before threshold computation. ",
+                 # "Mu calibration scalar egg_mu_k=1.095380 applied before threshold computation. ",
+                 "Outcome: M2 (mature) oocytes. Mu calibration scalar egg_mu_k=", round(egg_mu_k, 6), " applied before threshold computation. ",
                  "Egg 2-cycle threshold derived analytically from egg1_model ",
                  "(NegBin convolution: T_cum = qnbinom(0.10, theta, egg_mu_k*2*mu))."),
           startRow=2, startCol=2, colNames=FALSE)
@@ -772,7 +787,7 @@ model_names_list <- list(
        family="Binomial logistic | outcome: birth_bool (conditional on euploid)",
        note="age_model:afc interaction term"),
   list(name="EGG 1-CYCLE MODEL", coefs=e1_coefs,
-       family="Negative binomial | outcome: num_eggs_collected",
+       family="Negative binomial | outcome: num_m2_eggs",
        note=paste0("Spec 2: log(amh) + quadratic afc + age_model:afc | theta=",
                    round(e1_theta,4),
                    " | mu_k=", egg_mu_k,
