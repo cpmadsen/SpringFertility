@@ -1263,10 +1263,10 @@ for (em in egg_models_out) {
 
   if (em$cy == 1) {
     mu_formula <- paste0("=", base_mu_formula)
-    mu_label   <- "Expected eggs per cycle (calibrated mu)"
+    mu_label   <- "Expected M2 (mature) eggs per cycle (calibrated mu)"
   } else {
     mu_formula <- paste0("=2*", base_mu_formula)
-    mu_label   <- "Expected eggs cumulative 2 cycles (calibrated 2*mu)"
+    mu_label   <- "Expected M2 (mature) eggs, cumulative over 2 cycles (calibrated 2*mu)"
   }
 
   writeData(wb, ws_io, mu_label, startRow=6, startCol=sc, colNames=FALSE)
@@ -1391,9 +1391,9 @@ products_pricing <- list(
        pf_pool=pool_fail_lb, type="binary"),
   list(name="EUPLOID EMBRYO GUARANTEE", cost=cost_euploid,
        pf_pool=pool_fail_eu, type="binary"),
-  list(name="EGG RETRIEVAL GUARANTEE -- 1 cycle (90% threshold)",
+  list(name="EGG RETRIEVAL GUARANTEE (M2 eggs) -- 1 cycle (90% threshold)",
        cost=cost_egg1, pf_pool=c(0.10,0.10,0.10), type="egg"),
-  list(name="EGG RETRIEVAL GUARANTEE -- 2 cycles cumulative (90% threshold, independent cycles)",
+  list(name="EGG RETRIEVAL GUARANTEE (M2 eggs) -- 2 cycles cumulative (90% threshold, independent cycles)",
        cost=cost_egg2, pf_pool=c(0.10,0.10,0.10), type="egg")
 )
 
